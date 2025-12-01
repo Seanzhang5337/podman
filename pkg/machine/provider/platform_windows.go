@@ -15,6 +15,12 @@ import (
 	"go.podman.io/common/pkg/config"
 )
 
+// Variables to hold permission check functions for testing purposes.
+var (
+	hasAdminRightsFunc       = windows.HasAdminRights
+	hasHyperVAdminRightsFunc = hyperv.HasHyperVAdminRights
+)
+
 func Get() (vmconfigs.VMProvider, error) {
 	cfg, err := config.Default()
 	if err != nil {
@@ -42,7 +48,7 @@ func GetByVMType(resolvedVMType define.VMType) (vmconfigs.VMProvider, error) {
 		// Check permissions before returning the Hyper-V provider.
 		// Working with Hyper-V requires users to be at least members of the Hyper-V admin group.
 		// Init and remove actions have custom use cases and they are checked on the stubber.
-		if !windows.HasAdminRights() && !hyperv.HasHyperVAdminRights() {
+		if !hasAdminRightsFunc() && !hasHyperVAdminRightsFunc() {
 			return nil, hyperv.ErrHypervUserNotInAdminGroup
 		}
 		return new(hyperv.HyperVStubber), nil
@@ -55,7 +61,7 @@ func GetAll() []vmconfigs.VMProvider {
 	providers := []vmconfigs.VMProvider{
 		new(wsl.WSLStubber),
 	}
-	if windows.HasAdminRights() || hyperv.HasHyperVAdminRights() {
+	if hasAdminRightsFunc() || hasHyperVAdminRightsFunc() {
 		providers = append(providers, new(hyperv.HyperVStubber))
 	}
 	return providers
@@ -92,7 +98,7 @@ func HasPermsForProvider(provider define.VMType) bool {
 	case define.AppleHvVirt:
 		return false
 	case define.HyperVVirt:
-		return windows.HasAdminRights()
+		return hasAdminRightsFunc()
 	}
 
 	return true
